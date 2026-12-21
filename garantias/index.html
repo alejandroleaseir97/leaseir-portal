@@ -329,6 +329,8 @@ const days=(a,b)=>Math.round((b-a)/864e5);
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 // ---- deuda vencida (forecast de caja, refresco diario 9:15)
 let DV=D.deuda||null;
+const CHG=e=>{const x=CHGN(e);if(!x)return '';const ss=(x.series||[]);return [x.nota,x.via||'',...ss,...ss.map(s=>String(s).replace(/^[A-Za-z]0*/,''))].join(' ')};
+const CHGN=e=>(D.cambios||(D.deuda&&D.deuda.cambios)||{})[e.k];
 const debtOf=c=>{if(!DV||!c)return null;const ks=DV.cli[c]||[];const acc=ks.map(k=>DV.acc[k]).filter(Boolean);return {v:acc.reduce((s,a)=>s+a.v,0),acc,how:DV.how[c]||''}};
 const DVAT=()=>DV?new Date(DV.at).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'}):'';
 function debtPill(c){const d=debtOf(c);return d&&d.v>=1?`<span class="pill p-debt" title="Deuda vencida del cliente a ${esc(DVAT())}">Debe ${eur(d.v)}</span>`:''}
@@ -522,14 +524,14 @@ function renderList(){
   const c=$('#clr');if(c)c.onclick=()=>{F.cust=null;F.month=null;F.kpi=null;render()};
   let a=F.st==='all'?base:base.filter(o=>o.st===F.st);
   const q=F.q.trim().toLowerCase();
-  if(q)a=a.filter(o=>[o.e.s,o.e.hp,o.e.c,o.e.iv,o.e.m&&o.e.m.num,o.e.dv].join(' ').toLowerCase().includes(q));
+  if(q)a=a.filter(o=>[o.e.s,o.e.hp,o.e.c,o.e.iv,o.e.m&&o.e.m.num,o.e.dv,CHG(o.e)].join(' ').toLowerCase().includes(q));
   if(SORT.eq)a=sortArr(a,SORT.eq,GEQ);
   else a=a.slice().sort((x,y)=>{const ex=x.end?x.end.getTime():0,ey=y.end?y.end.getTime():0;
     if(F.month||F.st==='garantia'||F.kpi==='soon')return ex-ey;return (y.d?y.d.getTime():0)-(x.d?x.d.getTime():0)});
   window.__LIST=a;
   const N=400;const show=a.slice(0,N);
   $('#tbl').innerHTML=`<table><thead><tr>${th('eq','serie','Nº serie')}${th('eq','cliente','Cliente')}${th('eq','fin','Fin garantía','wrap')}${th('eq','estado','Estado')}${th('eq','tipo','Mantenimiento')}${th('eq','full','Garantía por mant. hasta','wrap')}${th('eq','fact','Últ. factura')}</tr></thead><tbody>${show.map((o,i)=>{const e=o.e;const warn=(o.ma&&o.end&&TODAY<=o.end)||(e.m&&(e.m.dup||(!e.m.owner_ok&&o.ma)));
-    return `<tr data-i="${EV.indexOf(o)}"><td class="mono">${esc(e.s)}${e.t==='H'?' <span class="note">(pieza)</span>':''}</td><td class="cl" style="max-width:170px" title="${esc(e.c)} · ${esc(e.dv||'')}">${esc(e.c||'—')}</td><td>${o.end&&o.st!=='renting'?fd(o.end):'—'}<br><span class="note">salida ${fd(o.d)}</span></td><td><span class="pill ${ST[o.st].p}">${ST[o.st].l}</span>${warn?'<span class="warn" title="Revisar">!</span>':''}${(()=>{const d=debtEq(o);return d&&d.v>=1?`<span class="pill p-debt" title="Deuda vencida${d.ent?' de '+esc(d.ent):' del cliente'} a ${esc(DVAT())}">Debe ${eur(d.v)}</span>`:''})()}</td><td>${mtCell(o)}${e.m&&o.ma&&e.m.precio?'<br><span class="note">'+eur2(e.m.precio+(e.m.hpx||0))+'/mes</span>':''}</td><td>${fullCell(o)}</td><td>${e.m?invCell(lastInv(e.m.ci),true):''}</td></tr>`}).join('')}</tbody></table>${a.length>N?`<div class="more">Mostrando ${N} de ${nf.format(a.length)}. Busca o filtra para acotar.</div>`:''}${!a.length?'<div class="more">Ningún equipo con este filtro.</div>':''}`;
+    return `<tr data-i="${EV.indexOf(o)}"><td class="mono">${esc(e.s)}${e.t==='H'?' <span class="note">(pieza)</span>':''}${CHGN(e)?'<br><span class="pill p-debt" style="background:#fff4d6;color:#7a5a00" title="'+esc(CHGN(e).nota)+'">Cambiada</span>':''}</td><td class="cl" style="max-width:170px" title="${esc(e.c)} · ${esc(e.dv||'')}">${esc(e.c||'—')}</td><td>${o.end&&o.st!=='renting'?fd(o.end):'—'}<br><span class="note">salida ${fd(o.d)}</span></td><td><span class="pill ${ST[o.st].p}">${ST[o.st].l}</span>${warn?'<span class="warn" title="Revisar">!</span>':''}${(()=>{const d=debtEq(o);return d&&d.v>=1?`<span class="pill p-debt" title="Deuda vencida${d.ent?' de '+esc(d.ent):' del cliente'} a ${esc(DVAT())}">Debe ${eur(d.v)}</span>`:''})()}</td><td>${mtCell(o)}${e.m&&o.ma&&e.m.precio?'<br><span class="note">'+eur2(e.m.precio+(e.m.hpx||0))+'/mes</span>':''}</td><td>${fullCell(o)}</td><td>${e.m?invCell(lastInv(e.m.ci),true):''}</td></tr>`}).join('')}</tbody></table>${a.length>N?`<div class="more">Mostrando ${N} de ${nf.format(a.length)}. Busca o filtra para acotar.</div>`:''}${!a.length?'<div class="more">Ningún equipo con este filtro.</div>':''}`;
   $('#tbl').querySelectorAll('tbody tr').forEach(tr=>tr.onclick=()=>eqModal(EV[+tr.dataset.i]));
   wireSort($('#tbl'),'eq',renderList);
 }
@@ -546,6 +548,7 @@ const fzBadge=f=>`<span class="pill ${f==='fuerte'?'p-mant':f==='media'?'p-sinco
 function eqModal(o){
   const e=o.e;const m=e.m;const li=m?lastInv(m.ci):null;
   let h=`<div><span class="pill ${ST[o.st].p}">${ST[o.st].l}</span> <span class="note">${esc(o.why)}</span></div>`+debtSec(o);
+  if(CHGN(e)){const x=CHGN(e);h+=`<div class="sec" style="border-left:3px solid #c99a00;padding-left:10px"><h4>Equipo cambiado</h4><div><b>${esc(x.nota)}</b>${x.via?'<br><span class="note">Vía '+esc(x.via)+'</span>':''}</div></div>`}
   h+=`<div class="sec"><h4>Cálculo de la garantía</h4><div class="steps">
    <span class="k">Salida del equipo</span><span>${fd(o.d)} <span class="note">(${esc(e.dq==='agregado'?'fecha del Sales 2024 Agregado':e.dq==='texto'?'columna Y, escrita como texto dd/mm/aaaa':e.dq==='ok'?'columna Y «Date»':e.dq)}${e.rd&&e.dq!=='ok'?' · valor en la celda: '+esc(e.rd):''}${e.d2?' · Date2 '+esc(e.d2):''})</span></span>
    <span class="k">Plazo</span><span>${o.months} meses <span class="note">(${o.rule?(o.rule.manual?'fijado a mano para este cliente':'regla «'+esc(o.rule.p)+'»'):'plazo por defecto, por confirmar'})</span></span>
